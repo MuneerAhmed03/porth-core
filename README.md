@@ -65,3 +65,22 @@ but relational data is not persisted across page reloads yet. `Storage` does per
 
 - CLI and monorepo: <https://github.com/MuneerAhmed03/porth>
 - Android shell: <https://github.com/MuneerAhmed03/porth-shell>
+
+### SQLite consistency
+
+Use `await DB.batch([{ sql, params }, ...])` for all-or-nothing writes or
+`await DB.transaction(async tx => { await tx.run(sql, params) })`. Use only
+the supplied transaction handle inside the callback. Calls on the global DB
+queue behind it. Drizzle batches and transactions use the same queue.
+Use one SQL statement per call. Foreign keys are enabled on connection open.
+Migrations check existing references and report violations without deleting rows.
+
+Use Uint8Array for BLOBs and bigint for exact 64-bit INTEGER columns. Safe
+integers return as numbers. sql.js binds bigint via decimal text, so use
+CAST(? AS INTEGER) for untyped expressions. DatabaseError.code distinguishes
+INVALID_PARAMETER, CONSTRAINT, SQL_ERROR, CLOSED and PERSISTENCE.
+
+The browser build embeds SQLite WASM. IndexedDB stores one database per
+origin, with Web Locks coordinating tabs where available. Each write unit
+exports the database, so batch related changes. Clearing site data deletes
+it. Environments without IndexedDB use memory only.

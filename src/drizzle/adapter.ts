@@ -8,36 +8,30 @@ import type { MigrationConfig } from './types'
 type DrizzleQuery = (sql: string, params: unknown[], method: DrizzleMethod) => Promise<DrizzleResult>
 type DrizzleBatchQuery = (queries: { sql: string; params: unknown[]; method: DrizzleMethod }[]) => Promise<DrizzleResult[]>
 
-function createPorthDriver(ensureReady?: () => Promise<void>): DrizzleQuery {
-  return async (sql: string, params: unknown[], method: DrizzleMethod): Promise<DrizzleResult> => {
-    if (ensureReady) {
-      await ensureReady()
-    }
-    return DB.__drizzleQuery(sql, params, method) as Promise<DrizzleResult>
+function createAdapter<TSchema extends Record<string, unknown>>(schema?: TSchema, config?: MigrationConfig) {
+  let ready: Promise<void> | undefined
+  const ensureReady = () => ready ??= config ? initDB(config) : Promise.resolve()
+
+  const query: DrizzleQuery = async (...args) => {
+    await ensureReady()
+    return DB.__drizzleQuery(...args)
   }
-}
-
-function createPorthBatchDriver(driver: DrizzleQuery): DrizzleBatchQuery {
-  return async (queries) => {
-    const results: DrizzleResult[] = []
-    for (const query of queries) {
-      results.push(await driver(query.sql, query.params, query.method))
-    }
-    return results
+  const batch: DrizzleBatchQuery = async queries => {
+    await ensureReady()
+    return DB.transaction(async tx => {
+      const results: DrizzleResult[] = []
+      for (const { sql, params, method } of queries) {
+        results.push(await tx.__drizzleQuery(sql, params, method))
+      }
+      return results
+    })
   }
-}
-
-function createReadyPorthDriver(config: MigrationConfig): DrizzleQuery {
-  let readyPromise: Promise<void> | null = null
-
-  function ensureReady(): Promise<void> {
-    if (!readyPromise) {
-      readyPromise = initDB(config)
-    }
-    return readyPromise
+  const db = drizzleSqliteProxy(query, batch, { schema })
+  db.transaction = async (callback, options) => {
+    await ensureReady()
+    return DB.__exclusive(tx => drizzleSqliteProxy(tx.__drizzleQuery, { schema }).transaction(callback, options))
   }
-
-  return createPorthDriver(ensureReady)
+  return db
 }
 
 export function createDB(): SqliteRemoteDatabase
@@ -47,10 +41,7 @@ export function createDB<TSchema extends Record<string, unknown>>(
 export function createDB<TSchema extends Record<string, unknown>>(
   schema?: TSchema
 ): SqliteRemoteDatabase | SqliteRemoteDatabase<TSchema> {
-  const driver = createPorthDriver()
-  return drizzleSqliteProxy(driver, createPorthBatchDriver(driver), {
-    schema
-  }) as SqliteRemoteDatabase | SqliteRemoteDatabase<TSchema>
+  return createAdapter(schema)
 }
 
 export function createPorthDrizzle(config: MigrationConfig): SqliteRemoteDatabase
@@ -60,8 +51,5 @@ export function createPorthDrizzle<TSchema extends Record<string, unknown>>(
 export function createPorthDrizzle<TSchema extends Record<string, unknown>>(
   config: MigrationConfig & { schema?: TSchema }
 ): SqliteRemoteDatabase | SqliteRemoteDatabase<TSchema> {
-  const driver = createReadyPorthDriver(config)
-  return drizzleSqliteProxy(driver, createPorthBatchDriver(driver), {
-    schema: config.schema
-  }) as SqliteRemoteDatabase | SqliteRemoteDatabase<TSchema>
+  return createAdapter(config.schema, config)
 }

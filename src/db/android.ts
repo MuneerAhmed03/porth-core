@@ -1,7 +1,8 @@
+import { decodeCell, encode, DatabaseError } from './values'
 import { getBridge } from '../bridge'
 import type { DrizzleMethod, DrizzleResult, InsertResult, QueryMode, RunResult } from './types'
 
-type ErrorResponse = { error: string }
+type ErrorResponse = { error: string; code?: string }
 
 function hasErrorField(value: unknown): value is ErrorResponse {
   return (
@@ -15,10 +16,16 @@ function hasErrorField(value: unknown): value is ErrorResponse {
 export class AndroidDB {
   private query<T>(sql: string, params: unknown[] | undefined, mode: QueryMode): Promise<T> {
     return Promise.resolve().then(() => {
-      const result = getBridge().dbQuery(sql, params ? JSON.stringify(params) : null, mode)
+      const result = getBridge().dbQuery(sql, encode(params), mode)
       const parsed = JSON.parse(result) as unknown
       if (hasErrorField(parsed)) {
-        throw new Error(parsed.error)
+        throw new DatabaseError(parsed.code ?? 'SQL_ERROR', parsed.error)
+      }
+      if (Array.isArray(parsed)) {
+        for (const row of parsed) for (const key of Object.keys(row)) row[key] = decodeCell(row[key])
+      } else if (mode === 'insert') {
+        const insert = parsed as InsertResult
+        insert.lastInsertRowid = decodeCell(insert.lastInsertRowid) as number | bigint
       }
       return parsed as T
     })
@@ -44,12 +51,13 @@ export class AndroidDB {
 
   async drizzleQuery(sql: string, params: unknown[] = [], method: DrizzleMethod): Promise<DrizzleResult> {
     return Promise.resolve().then(() => {
-      const result = getBridge().dbQueryRaw(sql, params.length > 0 ? JSON.stringify(params) : null, method)
+      const result = getBridge().dbQueryRaw(sql, params.length ? encode(params) : null, method)
       const parsed = JSON.parse(result) as unknown
       if (hasErrorField(parsed)) {
-        throw new Error(parsed.error)
+        throw new DatabaseError(parsed.code ?? 'SQL_ERROR', parsed.error)
       }
-      return parsed as DrizzleResult
+      const { rows } = parsed as DrizzleResult
+      return { rows: rows.map(row => Array.isArray(row) ? row.map(decodeCell) : decodeCell(row)) }
     })
   }
 }

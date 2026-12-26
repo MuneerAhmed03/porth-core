@@ -13,6 +13,7 @@ const { execMock, allMock, drizzleQueryMock } = vi.hoisted(() => ({
 
 vi.mock('../../db/index', () => ({
   DB: {
+    transaction: (work: Function) => work({ exec: execMock, all: allMock, __drizzleQuery: drizzleQueryMock }),
     exec: execMock,
     all: allMock,
     __drizzleQuery: drizzleQueryMock
