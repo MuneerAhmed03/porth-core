@@ -84,3 +84,7 @@ The browser build embeds SQLite WASM. IndexedDB stores one database per
 origin, with Web Locks coordinating tabs where available. Each write unit
 exports the database, so batch related changes. Clearing site data deletes
 it. Environments without IndexedDB use memory only.
+
+Use `await Permissions.request('CAMERA')` from a user action after declaring
+CAMERA in .porth/config.json. This requests an Android runtime permission.
+It returns false for undeclared permissions and in ordinary browsers.

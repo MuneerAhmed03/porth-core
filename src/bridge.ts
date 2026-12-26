@@ -1,6 +1,7 @@
 import type { QueryMode } from './db/types'
 
 interface Bridge {
+  requestPermission?(name: string): string
   storageGet(key: string): string
   storageSet(key: string, value: string): string
   storageDelete(key: string): string
@@ -15,7 +16,7 @@ interface Port {
   onmessage: ((event: MessageEvent<string>) => void) | null
 }
 
-type Client = <K extends keyof Bridge>(method: K, ...args: Parameters<Bridge[K]>) => Promise<string>
+type Client = <K extends keyof Bridge>(method: K, ...args: Parameters<NonNullable<Bridge[K]>>) => Promise<string>
 
 declare global {
   interface Window {
@@ -52,12 +53,12 @@ export function isAndroid(): boolean {
   return typeof window !== 'undefined' && Boolean(window.PorthNative || window.AndroidBridge)
 }
 
-export async function callNative<K extends keyof Bridge>(method: K, ...args: Parameters<Bridge[K]>) {
+export async function callNative<K extends keyof Bridge>(method: K, ...args: Parameters<NonNullable<Bridge[K]>>) {
   if (window.PorthNative) {
     const client = window.__porthClient ??= connect(window.PorthNative)
     return client(method, ...args)
   }
   // Compatibility with previously installed development shells.
   const legacy = window.AndroidBridge!
-  return (legacy[method] as (...args: Parameters<Bridge[K]>) => string).apply(legacy, args)
+  return (legacy[method] as (...args: Parameters<NonNullable<Bridge[K]>>) => string).apply(legacy, args)
 }
