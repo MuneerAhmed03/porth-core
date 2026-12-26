@@ -2,7 +2,7 @@ import { isAndroid } from '../bridge'
 import { AndroidDB } from './android'
 import { BrowserDB } from './browser'
 import { databaseError, DatabaseError } from './values'
-import type { DrizzleMethod } from './types'
+import type { DrizzleMethod, DrizzleResult, RunResult, InsertResult } from './types'
 
 type Driver = BrowserDB | AndroidDB
 type Work<T> = (driver: Driver) => Promise<T>
@@ -31,7 +31,7 @@ function exclusive<T>(work: Work<T>): Promise<T> {
   return result
 }
 
-function queries(schedule: <T>(work: Work<T>) => Promise<T>) {
+function queries(schedule: <T>(work: Work<T>) => Promise<T>): Session {
   return {
     all: <T = unknown>(sql: string, params?: unknown[]) => schedule(db => db.all<T>(sql, params)),
     run: (sql: string, params?: unknown[]) => schedule(db => db.run(sql, params)),
@@ -42,7 +42,14 @@ function queries(schedule: <T>(work: Work<T>) => Promise<T>) {
   }
 }
 
-type Session = ReturnType<typeof queries>
+// Keep implementation-only sql.js types out of the public declarations.
+interface Session {
+  all<T = unknown>(sql: string, params?: unknown[]): Promise<T[]>
+  run(sql: string, params?: unknown[]): Promise<RunResult>
+  insert(sql: string, params?: unknown[]): Promise<InsertResult>
+  exec(sql: string, params?: unknown[]): Promise<void>
+  __drizzleQuery(sql: string, params: unknown[], method: DrizzleMethod): Promise<DrizzleResult>
+}
 
 function scoped<T>(work: (tx: Session) => Promise<T>) {
   return exclusive(async db => {
