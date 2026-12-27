@@ -5,17 +5,21 @@ Install the runtime and CLI together in a Vite project. Start Docker, then build
 > **Status: pre-alpha.** The API may change before `1.0`.
 
 ```bash
-npm install porth
+npm install porth@npm:porth-core
 npx porth build
 ```
 
 The APK is written to `dist/app.apk`. The CLI runs in Node and stays out of
 your browser bundle. The default Android builder is pulled from GHCR.
 
-Upgrading from `porth-core`? Replace imports with `porth` and `porth/drizzle`.
-Remove direct dependencies on `porth-core` and `porth-cli` after installing
-`porth`. Run `npx porth drizzle bundle` again if you use migrations. Keep your
-package name, signing keys and migration history.
+The npm alias installs `porth-core` under the local name `porth`. It includes
+`porth-cli` from version 0.1.1 onward. Use one runtime name per project.
+
+Existing apps can run `npm install porth-core@latest` and keep their original
+imports. To adopt the alias instead, use the command above, change imports to
+`porth` and `porth/drizzle`, and remove the direct `porth-core` dependency.
+Remove any separate CLI dependency and run `npx porth drizzle bundle` if you
+use migrations. Keep your package ID, signing keys and migration history.
 
 ## Key-value storage
 
