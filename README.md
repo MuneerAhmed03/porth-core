@@ -58,10 +58,33 @@ npx porth-cli drizzle bundle
 
 ## Browser SQLite status
 
-Browser `DB` is currently in-memory and loads `sql.js` from a CDN. It is useful for development,
-but relational data is not persisted across page reloads yet. `Storage` does persist in the browser.
+Porth targets Android first. APKs use native SQLite and work offline.
+Browser development loads sql.js 1.10.2 and its WASM from cdn.jsdelivr.net
+on the first SQL call. Both downloads use integrity checks. Allow the CDN
+in script-src and connect-src if your app uses CSP. A failed load reports
+SQLITE_UNAVAILABLE and can be retried. The browser fallback uses IndexedDB
+where available and shares one runtime between raw SQL and Drizzle.
 
 ## Links
 
 - CLI and monorepo: <https://github.com/MuneerAhmed03/porth>
 - Android shell: <https://github.com/MuneerAhmed03/porth-shell>
+
+### SQLite consistency
+
+Use `await DB.batch([{ sql, params }, ...])` for all-or-nothing writes or
+`await DB.transaction(async tx => { await tx.run(sql, params) })`. Use only
+the supplied transaction handle inside the callback. Calls on the global DB
+queue behind it. Drizzle batches and transactions use the same queue.
+Use one SQL statement per call. Foreign keys are enabled on connection open.
+Migrations check existing references and report violations without deleting rows.
+
+Use Uint8Array for BLOBs and bigint for exact 64-bit INTEGER columns. Safe
+integers return as numbers. sql.js binds bigint via decimal text, so use
+CAST(? AS INTEGER) for untyped expressions. DatabaseError.code distinguishes
+INVALID_PARAMETER, CONSTRAINT, SQL_ERROR, CLOSED and PERSISTENCE.
+
+IndexedDB stores one database per
+origin, with Web Locks coordinating tabs where available. Each write unit
+exports the database, so batch related changes. Clearing site data deletes
+it. Environments without IndexedDB use memory only.

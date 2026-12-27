@@ -1,127 +1,78 @@
 import type initSqlJs from 'sql.js'
+import { browserSQLite } from './runtime'
 import type { DrizzleMethod, DrizzleResult, InsertResult, RunResult } from './types'
-
-type SqlJsStatic = initSqlJs.SqlJsStatic
-type SqlJsDatabase = initSqlJs.Database
-type SqlJsStatement = initSqlJs.Statement
-type SqlJsBindParams = initSqlJs.BindParams
-type SqlJsConfig = initSqlJs.SqlJsConfig
-
-const SQL_JS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js'
-const SQL_JS_WASM_URL = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.wasm'
-
-type SqlJsInit = (config: SqlJsConfig) => Promise<SqlJsStatic>
-
-declare global {
-  var __porthSqlJsInit: SqlJsInit | undefined
-}
-
-async function loadSqlJsInit(): Promise<SqlJsInit> {
-  if (typeof globalThis.__porthSqlJsInit !== 'undefined') {
-    return globalThis.__porthSqlJsInit
-  }
-
-  try {
-    const module = (await import(/* @vite-ignore */ SQL_JS_URL)) as { default?: unknown }
-    const init = module.default
-    if (typeof init !== 'function') {
-      throw new Error('sql.js initializer not found')
-    }
-    return init as SqlJsInit
-  } catch {
-    throw new Error('porth: failed to load sql.js from CDN. Check your internet connection.')
-  }
-}
+import { narrow, parameter } from './values'
+import { snapshot } from './snapshot'
 
 export class BrowserDB {
-  private dbPromise: Promise<SqlJsDatabase> | null = null
+  private db!: initSqlJs.Database
 
-  private getDB(): Promise<SqlJsDatabase> {
-    if (!this.dbPromise) {
-      this.dbPromise = (async () => {
-        const initSqlJs = await loadSqlJsInit()
-        const SQL = await initSqlJs({ locateFile: () => SQL_JS_WASM_URL, useOldExtensionFunctions: true })
-        return new SQL.Database()
-      })()
+  // The caller owns the origin lock until the snapshot commits. Export closes
+  // sql.js's connection, so restore connection settings on every open.
+  async exclusive<T>(work: () => Promise<T>): Promise<T> {
+    const SQL = await browserSQLite()
+    const persistent = typeof indexedDB !== 'undefined'
+    if (persistent || !this.db) {
+      this.db = new SQL.Database(persistent ? await snapshot() : undefined)
+      this.db.run('PRAGMA foreign_keys = ON')
     }
-    return this.dbPromise
+    try {
+      const revision = () => JSON.stringify(this.db.exec(
+        'SELECT total_changes(); PRAGMA schema_version; PRAGMA user_version; PRAGMA application_id'
+      ))
+      const before = persistent && revision()
+      const result = await work()
+      if (persistent && revision() !== before) await snapshot(this.db.export())
+      return result
+    } finally {
+      if (persistent) this.db.close()
+    }
   }
 
-  private async withStatement<T>(
-    sql: string,
-    params: unknown[] | undefined,
-    action: (db: SqlJsDatabase, stmt: SqlJsStatement) => T
-  ): Promise<T> {
-    const db = await this.getDB()
-    const stmt = db.prepare(sql)
+  private statement<T>(sql: string, params: unknown[], work: (stmt: initSqlJs.Statement) => T): T {
+    const stmt = this.db.prepare(sql)
     try {
-      if (params?.length) {
-        stmt.bind(params as SqlJsBindParams)
-      }
-      return action(db, stmt)
+      // sql.js binds bigint via decimal text, preserving INTEGER column precision.
+      stmt.bind(params.map(parameter) as initSqlJs.BindParams)
+      return work(stmt)
     } finally {
       stmt.free()
     }
   }
 
-  all<T = unknown>(sql: string, params?: unknown[]): Promise<T[]> {
-    return this.withStatement(sql, params, (_db, stmt) => {
-      const rows: Record<string, unknown>[] = []
-      if (stmt.getColumnNames().length > 0) {
-        while (stmt.step()) {
-          rows.push(stmt.getAsObject())
-        }
-      } else {
-        stmt.step()
-      }
-      return rows as T[]
+  private rows(sql: string, params: unknown[]) {
+    return this.statement(sql, params, stmt => {
+      const columns = stmt.getColumnNames()
+      const rows: unknown[][] = []
+      const reader = stmt as initSqlJs.Statement & { get(params: undefined, options: { useBigInt: true }): unknown[] }
+      while (stmt.step()) rows.push(reader.get(undefined, { useBigInt: true }).map(narrow))
+      return { columns, rows }
     })
   }
 
-  run(sql: string, params?: unknown[]): Promise<RunResult> {
-    return this.withStatement(sql, params, (db, stmt) => {
-      stmt.step()
-      return { changes: db.getRowsModified() }
-    })
+  async all<T = unknown>(sql: string, params: unknown[] = []): Promise<T[]> {
+    const { rows, columns } = this.rows(sql, params)
+    return rows.map(row => Object.fromEntries(columns.map((key, i) => [key, row[i]])) as T)
   }
 
-  insert(sql: string, params?: unknown[]): Promise<InsertResult> {
-    return this.withStatement(sql, params, (db, stmt) => {
-      stmt.step()
-      const changes = db.getRowsModified()
-      if (changes === 0) {
-        return { changes: 0, lastInsertRowid: 0 }
-      }
-      const lastInsertRows = db.exec('SELECT last_insert_rowid()')
-      const lastInsertRowid = Number(lastInsertRows[0]?.values[0]?.[0] ?? 0)
-      return { changes, lastInsertRowid }
-    })
+  async run(sql: string, params: unknown[] = []): Promise<RunResult> {
+    this.statement(sql, params, stmt => stmt.step())
+    return { changes: this.db.getRowsModified() }
   }
 
-  async exec(sql: string, params?: unknown[]): Promise<void> {
-    const db = await this.getDB()
-    if (params?.length) {
-      db.run(sql, params as SqlJsBindParams)
-    } else {
-      db.exec(sql)
-    }
+  async insert(sql: string, params: unknown[] = []): Promise<InsertResult> {
+    const { changes } = await this.run(sql, params)
+    const lastInsertRowid = changes ? this.rows('SELECT last_insert_rowid()', []).rows[0][0] : 0
+    return { changes, lastInsertRowid: lastInsertRowid as number | bigint }
   }
 
-  async drizzleQuery(sql: string, params: unknown[] = [], method: DrizzleMethod): Promise<DrizzleResult> {
-    try {
-      const db = await this.getDB()
+  async exec(sql: string, params: unknown[] = []): Promise<void> {
+    if (params.length) this.statement(sql, params, stmt => stmt.step())
+    else this.db.exec(sql)
+  }
 
-      if (method === 'run') {
-        db.run(sql, params as SqlJsBindParams)
-        return { rows: [] }
-      }
-
-      const results = db.exec(sql, params as SqlJsBindParams)
-      const rows = results[0]?.values ?? []
-      return method === 'get' ? { rows: rows[0] ?? [] } : { rows }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      throw new Error(message)
-    }
+  async drizzleQuery(sql: string, params: unknown[], method: DrizzleMethod): Promise<DrizzleResult> {
+    const { rows } = this.rows(sql, params)
+    return { rows: method === 'get' ? rows[0] ?? [] : method === 'run' ? [] : rows }
   }
 }

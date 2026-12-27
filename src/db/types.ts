@@ -12,5 +12,5 @@ export interface RunResult {
 
 export interface InsertResult {
   changes: number
-  lastInsertRowid: number
+  lastInsertRowid: number | bigint
 }

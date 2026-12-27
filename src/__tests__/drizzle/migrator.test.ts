@@ -8,6 +8,7 @@ const { execMock, allMock } = vi.hoisted(() => ({
 
 vi.mock('../../db/index', () => ({
   DB: {
+    transaction: (work: Function) => work({ exec: execMock, all: allMock }),
     exec: execMock,
     all: allMock
   }
@@ -44,10 +45,8 @@ describe('initDB', () => {
 
     await initDB({ migrations: makeMigrations() })
 
-    expect(execMock.mock.calls[1]?.[0]).toBe('BEGIN')
-    expect(execMock.mock.calls[2]?.[0]).toBe('CREATE TABLE a (id INTEGER)')
-    expect(execMock.mock.calls[5]?.[0]).toBe('BEGIN')
-    expect(execMock.mock.calls[6]?.[0]).toBe('CREATE TABLE b (id INTEGER)')
+    expect(execMock.mock.calls[1]?.[0]).toBe('CREATE TABLE a (id INTEGER)')
+    expect(execMock.mock.calls[3]?.[0]).toBe('CREATE TABLE b (id INTEGER)')
     nowSpy.mockRestore()
   })
 
@@ -80,7 +79,6 @@ describe('initDB', () => {
     const { initDB } = await getMigratorModule()
     execMock
       .mockResolvedValueOnce(undefined)
-      .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('near "FAIL": syntax error'))
 
     await expect(
@@ -93,7 +91,6 @@ describe('initDB', () => {
   it('includes migration tag when a tagged migration statement fails', async () => {
     const { initDB } = await getMigratorModule()
     execMock
-      .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error('near "FAIL": syntax error'))
 
@@ -144,7 +141,7 @@ describe('initDB', () => {
 
     expect(execMock.mock.calls[0]?.[0]).toContain('CREATE TABLE IF NOT EXISTS custom_migrations')
     expect(allMock.mock.calls[0]?.[0]).toBe('SELECT hash FROM custom_migrations')
-    expect(execMock.mock.calls[3]?.[0]).toBe('INSERT INTO custom_migrations (hash, applied_at) VALUES (?, ?)')
+    expect(execMock.mock.calls[2]?.[0]).toBe('INSERT INTO custom_migrations (hash, applied_at) VALUES (?, ?)')
   })
 
   it('rejects invalid custom migrationsTable names', async () => {
@@ -171,10 +168,8 @@ describe('initDB', () => {
       ]
     })
 
-    expect(execMock.mock.calls[1]?.[0]).toBe('BEGIN')
-    expect(execMock.mock.calls[2]?.[0]).toBe('CREATE TABLE one (id INTEGER)')
-    expect(execMock.mock.calls[3]?.[0]).toBe('ALTER TABLE one ADD COLUMN name TEXT')
-    expect(execMock.mock.calls[4]?.[0]).toBe('INSERT INTO __porth_migrations (hash, applied_at) VALUES (?, ?)')
-    expect(execMock.mock.calls[5]?.[0]).toBe('COMMIT')
+    expect(execMock.mock.calls[1]?.[0]).toBe('CREATE TABLE one (id INTEGER)')
+    expect(execMock.mock.calls[2]?.[0]).toBe('ALTER TABLE one ADD COLUMN name TEXT')
+    expect(execMock.mock.calls[3]?.[0]).toBe('INSERT INTO __porth_migrations (hash, applied_at) VALUES (?, ?)')
   })
 })

@@ -15,7 +15,15 @@ function getMigrationsTable(config: MigrationConfig): string {
 export async function initDB(config: MigrationConfig): Promise<void> {
   const migrationsTable = getMigrationsTable(config)
 
-  await DB.exec(
+  return DB.transaction(tx => migrate(tx, migrationsTable, config))
+}
+
+async function migrate(
+  tx: Pick<typeof DB, 'all' | 'exec'>,
+  migrationsTable: string,
+  config: MigrationConfig
+) {
+  await tx.exec(
     `CREATE TABLE IF NOT EXISTS ${migrationsTable} (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       hash TEXT NOT NULL UNIQUE,
@@ -23,7 +31,7 @@ export async function initDB(config: MigrationConfig): Promise<void> {
     )`
   )
 
-  const existingRows = await DB.all<{ hash: string }>(`SELECT hash FROM ${migrationsTable}`)
+  const existingRows = await tx.all<{ hash: string }>(`SELECT hash FROM ${migrationsTable}`)
   const appliedHashes = new Set(existingRows.map((row) => row.hash))
   const orderedMigrations = [...config.migrations].sort((a, b) => a.folderMillis - b.folderMillis)
 
@@ -33,22 +41,21 @@ export async function initDB(config: MigrationConfig): Promise<void> {
     }
 
     try {
-      await DB.exec('BEGIN')
       for (const sql of migration.sql) {
-        await DB.exec(sql)
+        await tx.exec(sql)
       }
 
-      await DB.exec(`INSERT INTO ${migrationsTable} (hash, applied_at) VALUES (?, ?)`, [
+      await tx.exec(`INSERT INTO ${migrationsTable} (hash, applied_at) VALUES (?, ?)`, [
         migration.hash,
         Date.now()
       ])
-      await DB.exec('COMMIT')
     } catch (error) {
-      await DB.exec('ROLLBACK').catch(() => undefined)
       const message = error instanceof Error ? error.message : String(error)
       const label = migration.tag ? `${migration.tag} (${migration.hash})` : migration.hash
       throw new Error(`porth migration failed at ${label}: ${message}`)
     }
     appliedHashes.add(migration.hash)
   }
+  const violations = await tx.all('PRAGMA foreign_key_check')
+  if (violations.length) throw new Error('Existing data violates foreign key constraints')
 }

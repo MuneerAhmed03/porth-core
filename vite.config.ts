@@ -21,12 +21,22 @@ export default defineConfig(({ mode }) => {
             formats: ['es', 'umd']
           },
       rollupOptions: {
+        output: { globals: { 'porth-core': 'Porth', 'drizzle-orm/sqlite-proxy': 'sqliteProxy' } },
         external: isDrizzle ? ['drizzle-orm', 'drizzle-orm/sqlite-proxy'] : []
       },
       emptyOutDir: !isDrizzle,
       sourcemap: true
     },
-    plugins: [dts({ include: ['src'], exclude: ['src/__tests__'] })],
+    plugins: [
+      // The optional adapter imports the consumer's existing Core instance.
+      isDrizzle && {
+        name: 'porth-shared-runtime',
+        enforce: 'pre',
+        resolveId(id) {
+          if (id === '../db/index') return { id: 'porth-core', external: true }
+        }
+      },
+      dts({ include: ['src'], exclude: ['src/__tests__'] })],
     test: {
       environment: 'node'
     }
