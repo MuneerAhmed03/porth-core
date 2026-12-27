@@ -89,3 +89,12 @@ describe('AndroidDB', () => {
     await expect(db.drizzleQuery('BAD SQL', [], 'all')).rejects.toThrow('bad raw sql')
   })
 })
+
+it('reports unknown outcomes for malformed native write acknowledgements', async () => {
+  const db = new AndroidDB()
+  for (const result of ['{', 'null', '{}']) {
+    vi.stubGlobal('window', { AndroidBridge: { dbQuery: () => result } })
+    await expect(db.exec('DELETE FROM items')).rejects.toMatchObject({ code: 'OUTCOME_UNKNOWN' })
+    vi.unstubAllGlobals()
+  }
+})

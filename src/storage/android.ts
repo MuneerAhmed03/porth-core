@@ -1,4 +1,4 @@
-import { getBridge } from '../bridge'
+import { callNative } from '../bridge'
 
 const ERROR_PREFIX = 'error:'
 const NULL_SENTINEL = '__porth_null__'
@@ -11,41 +11,31 @@ function throwIfBridgeError(result: string): void {
 
 export class AndroidStorage {
   async set(key: string, value: unknown): Promise<void> {
-    return Promise.resolve().then(() => {
-      const result = getBridge().storageSet(key, JSON.stringify(value))
-      throwIfBridgeError(result)
-    })
+    const result = await callNative('storageSet', key, JSON.stringify(value))
+    throwIfBridgeError(result)
   }
 
   async get<T = unknown>(key: string): Promise<T | null> {
-    return Promise.resolve().then(() => {
-      const result = getBridge().storageGet(key)
-      if (result === NULL_SENTINEL) {
-        return null
-      }
-      return JSON.parse(result) as T
-    })
+    const result = await callNative('storageGet', key)
+    if (result === NULL_SENTINEL) {
+      return null
+    }
+    return JSON.parse(result) as T
   }
 
   async delete(key: string): Promise<void> {
-    return Promise.resolve().then(() => {
-      const result = getBridge().storageDelete(key)
-      throwIfBridgeError(result)
-    })
+    const result = await callNative('storageDelete', key)
+    throwIfBridgeError(result)
   }
 
   async clear(): Promise<void> {
-    return Promise.resolve().then(() => {
-      const result = getBridge().storageClear()
-      throwIfBridgeError(result)
-    })
+    const result = await callNative('storageClear')
+    throwIfBridgeError(result)
   }
 
   async keys(): Promise<string[]> {
-    return Promise.resolve().then(() => {
-      const result = getBridge().storageKeys()
-      return JSON.parse(result) as string[]
-    })
+    const result = await callNative('storageKeys')
+    return JSON.parse(result) as string[]
   }
 }
 

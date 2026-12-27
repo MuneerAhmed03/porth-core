@@ -25,13 +25,7 @@ function createAdapter<TSchema extends Record<string, unknown>>(schema?: TSchema
   }
   const batch: DrizzleBatchQuery = async queries => {
     await ensureReady()
-    return DB.transaction(async tx => {
-      const results: DrizzleResult[] = []
-      for (const { sql, params, method } of queries) {
-        results.push(await tx.__drizzleQuery(sql, params, method))
-      }
-      return results
-    })
+    return DB.__drizzleBatch(queries)
   }
   const db = drizzleSqliteProxy(query, batch, { schema })
   db.transaction = async (callback, options) => {
