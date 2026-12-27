@@ -30,6 +30,7 @@ declare global {
 
 function connect(port: Port): Client {
   let sequence = 0
+  let hidden = false
   type Reply = { result?: unknown; error?: unknown }
   const pending = new Map<number, (reply: Reply) => void>()
   port.onmessage = event => {
@@ -39,9 +40,12 @@ function connect(port: Port): Client {
     pending.get(reply?.id)?.(reply)
   }
   window.addEventListener?.('pagehide', () => {
+    hidden = true
     for (const finish of pending.values()) finish({})
   })
+  window.addEventListener?.('pageshow', () => { hidden = false })
   return (method, ...args) => new Promise((resolve, reject) => {
+    if (hidden) return reject(new DatabaseError('CLOSED', 'Document is no longer active'))
     const id = ++sequence
     const timer = setTimeout(() => pending.get(id)?.({}), 30_000)
     function cleanup() {
