@@ -1,17 +1,26 @@
-# porth-core
+# Porth
 
-Durable local storage and SQLite for Vite apps on the web and Android.
+Install the runtime and CLI together in a Vite project. Start Docker, then build a signed APK.
 
 > **Status: pre-alpha.** The API may change before `1.0`.
 
 ```bash
-npm install porth-core
+npm install porth
+npx porth build
 ```
+
+The APK is written to `dist/app.apk`. The CLI runs in Node and stays out of
+your browser bundle. The default Android builder is pulled from GHCR.
+
+Upgrading from `porth-core`? Replace imports with `porth` and `porth/drizzle`.
+Remove direct dependencies on `porth-core` and `porth-cli` after installing
+`porth`. Run `npx porth drizzle bundle` again if you use migrations. Keep your
+package name, signing keys and migration history.
 
 ## Key-value storage
 
 ```ts
-import { Storage } from 'porth-core'
+import { Storage } from 'porth'
 
 await Storage.set('theme', 'dark')
 const theme = await Storage.get<string>('theme')
@@ -22,7 +31,7 @@ const theme = await Storage.get<string>('theme')
 ## SQLite
 
 ```ts
-import { DB } from 'porth-core'
+import { DB } from 'porth'
 
 await DB.exec(
   'CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL)'
@@ -41,8 +50,10 @@ The browser build uses `sql.js`; Android uses the device SQLite through the Port
 
 ## Drizzle
 
+Prefer Drizzle for app data. Install `drizzle-orm@0.45` and add `drizzle-kit@0.31` as a dev dependency. Configure the SQLite dialect and output migrations to `drizzle/`.
+
 ```ts
-import { createPorthDrizzle } from 'porth-core/drizzle'
+import { createPorthDrizzle } from 'porth/drizzle'
 import migrations from './migrations.generated'
 import { schema } from './schema'
 
@@ -53,7 +64,7 @@ Generate and bundle migrations with:
 
 ```bash
 npx drizzle-kit generate
-npx porth-cli drizzle bundle
+npx porth drizzle bundle
 ```
 
 ## Browser SQLite status
