@@ -10,7 +10,14 @@ type DrizzleBatchQuery = (queries: { sql: string; params: unknown[]; method: Dri
 
 function createAdapter<TSchema extends Record<string, unknown>>(schema?: TSchema, config?: MigrationConfig) {
   let ready: Promise<void> | undefined
-  const ensureReady = () => ready ??= config ? initDB(config) : Promise.resolve()
+  function ensureReady() {
+    if (!config) return
+    ready ??= initDB(config).catch(error => {
+      ready = undefined
+      throw error
+    })
+    return ready
+  }
 
   const query: DrizzleQuery = async (...args) => {
     await ensureReady()
