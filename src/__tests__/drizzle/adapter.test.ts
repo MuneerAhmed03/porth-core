@@ -13,6 +13,8 @@ const { execMock, allMock, drizzleQueryMock } = vi.hoisted(() => ({
 
 vi.mock('../../db/index', () => ({
   DB: {
+    __drizzleBatch: (queries: { sql: string; params: unknown[]; method: Parameters<typeof drizzleQueryMock>[2] }[]) =>
+      Promise.all(queries.map(({ sql, params, method }) => drizzleQueryMock(sql, params, method))),
     transaction: (work: Function) => work({ exec: execMock, all: allMock, __drizzleQuery: drizzleQueryMock }),
     exec: execMock,
     all: allMock,

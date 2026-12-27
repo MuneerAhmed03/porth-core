@@ -13,13 +13,41 @@ function hasErrorField(value: unknown): value is ErrorResponse {
   )
 }
 
+export type Statement = { sql: string; params?: unknown[]; method?: DrizzleMethod }
+
+function response<T>(result: string): T {
+  let parsed
+  try { parsed = JSON.parse(result) } catch {
+    throw new DatabaseError('OUTCOME_UNKNOWN', 'Invalid native database response')
+  }
+  if (hasErrorField(parsed)) throw new DatabaseError(parsed.code ?? 'SQL_ERROR', parsed.error)
+  return parsed
+}
+
+function decodeRows({ rows }: DrizzleResult) {
+  return { rows: rows.map(row => Array.isArray(row) ? row.map(decodeCell) : decodeCell(row)) }
+}
+
 export class AndroidDB {
+  constructor(private readonly token: [] | [string] = []) {}
+
+  session() {
+    return new AndroidDB([crypto.getRandomValues(new Uint32Array(4)).join('-')])
+  }
+
+  abort() {
+    if (this.token.length) void callNative('dbAbort', this.token[0]).catch(() => undefined)
+  }
+
+  async batch(statements: Statement[]) {
+    const encoded = statements.map(({ sql, params, method }) => ({ sql, params: encode(params ?? []), method }))
+    const result = await callNative('dbBatch', JSON.stringify(encoded))
+    return response<DrizzleResult[]>(result).map(decodeRows)
+  }
+
   private async query<T>(sql: string, params: unknown[] | undefined, mode: QueryMode): Promise<T> {
-    const result = await callNative('dbQuery', sql, encode(params), mode)
-    const parsed = JSON.parse(result) as unknown
-    if (hasErrorField(parsed)) {
-      throw new DatabaseError(parsed.code ?? 'SQL_ERROR', parsed.error)
-    }
+    const result = await callNative('dbQuery', sql, encode(params), mode, ...this.token)
+    const parsed = response<T>(result)
     if (Array.isArray(parsed)) {
       for (const row of parsed) for (const key of Object.keys(row)) row[key] = decodeCell(row[key])
     } else if (mode === 'insert') {
@@ -48,12 +76,7 @@ export class AndroidDB {
   }
 
   async drizzleQuery(sql: string, params: unknown[] = [], method: DrizzleMethod): Promise<DrizzleResult> {
-    const result = await callNative('dbQueryRaw', sql, params.length ? encode(params) : null, method)
-    const parsed = JSON.parse(result) as unknown
-    if (hasErrorField(parsed)) {
-      throw new DatabaseError(parsed.code ?? 'SQL_ERROR', parsed.error)
-    }
-    const { rows } = parsed as DrizzleResult
-    return { rows: rows.map(row => Array.isArray(row) ? row.map(decodeCell) : decodeCell(row)) }
+    const result = await callNative('dbQueryRaw', sql, params.length ? encode(params) : null, method, ...this.token)
+    return decodeRows(response<DrizzleResult>(result))
   }
 }
