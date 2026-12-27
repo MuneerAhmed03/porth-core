@@ -5,26 +5,26 @@ Install the runtime and CLI together in a Vite project. Start Docker, then build
 > **Status: pre-alpha.** The API may change before `1.0`.
 
 ```bash
-npm install porth@npm:porth-core
+npm install porth-core
 npx porth build
 ```
 
 The APK is written to `dist/app.apk`. The CLI runs in Node and stays out of
 your browser bundle. The default Android builder is pulled from GHCR.
 
-The npm alias installs `porth-core` under the local name `porth`. It includes
-`porth-cli` from version 0.1.1 onward. Use one runtime name per project.
+Starting with 0.1.1, `porth-core` includes the CLI. Existing projects can run
+`npm install porth-core@latest` and keep their `porth-core` imports. If you
+previously installed the package under a different name, update imports to
+`porth-core` and `porth-core/drizzle` and remove the old dependency.
 
-Existing apps can run `npm install porth-core@latest` and keep their original
-imports. To adopt the alias instead, use the command above, change imports to
-`porth` and `porth/drizzle`, and remove the direct `porth-core` dependency.
-Remove any separate CLI dependency and run `npx porth drizzle bundle` if you
-use migrations. Keep your package ID, signing keys and migration history.
+Remove any separate `porth-cli` dependency. If you use Drizzle, run
+`npx porth drizzle bundle` to refresh generated files. Keep your SQL history,
+Android package ID and signing credentials.
 
 ## Key-value storage
 
 ```ts
-import { Storage } from 'porth'
+import { Storage } from 'porth-core'
 
 await Storage.set('theme', 'dark')
 const theme = await Storage.get<string>('theme')
@@ -35,7 +35,7 @@ const theme = await Storage.get<string>('theme')
 ## SQLite
 
 ```ts
-import { DB } from 'porth'
+import { DB } from 'porth-core'
 
 await DB.exec(
   'CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, title TEXT NOT NULL)'
@@ -57,7 +57,7 @@ The browser build uses `sql.js`; Android uses the device SQLite through the Port
 Prefer Drizzle for app data. Install `drizzle-orm@0.45` and add `drizzle-kit@0.31` as a dev dependency. Configure the SQLite dialect and output migrations to `drizzle/`.
 
 ```ts
-import { createPorthDrizzle } from 'porth/drizzle'
+import { createPorthDrizzle } from 'porth-core/drizzle'
 import migrations from './migrations.generated'
 import { schema } from './schema'
 
