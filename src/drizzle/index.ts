@@ -1,5 +1,5 @@
 /*
- * porth/drizzle — optional Drizzle ORM support
+ * porth-core/drizzle — optional Drizzle ORM support
  *
  * Setup:
  *   1. npm install drizzle-orm drizzle-kit
@@ -12,7 +12,7 @@
  *      The first query waits for migrations before executing.
  *
  * Without drizzle (raw SQL):
- *   import { DB } from 'porth'
+ *   import { DB } from 'porth-core'
  *   await DB.all('SELECT * FROM notes')
  *
  * Both approaches use the same underlying SQLite database on device.
