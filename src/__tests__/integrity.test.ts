@@ -51,3 +51,17 @@ it('rolls the migration ledger and schema back together and permits a retry', as
   await initDB({ migrations: [first] })
   expect(await DB.all('SELECT * FROM retry')).toEqual([])
 })
+
+it('exec preserves multi-statement browser scripts', async () => {
+  await DB.exec('CREATE TABLE script(id INTEGER); INSERT INTO script VALUES (42)')
+  expect(await DB.all('SELECT * FROM script')).toEqual([{id:42}])
+})
+
+it('allows retrying the same Drizzle instance after a failed migration', async () => {
+  const db = createPorthDrizzle({ migrations: [
+    { hash: 'late', folderMillis: 3, bps: false, sql: ['INSERT INTO late_table VALUES(1)'] }
+  ] })
+  await expect(db.values(sql`select 1`)).rejects.toThrow()
+  await DB.exec('CREATE TABLE late_table(id INTEGER)')
+  expect(await db.values(sql`select id from late_table`)).toEqual([[1]])
+})

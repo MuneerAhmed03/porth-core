@@ -1,5 +1,5 @@
 import { isAndroid } from '../bridge'
-import { AndroidDB } from './android'
+import { AndroidDB, type Statement } from './android'
 import { BrowserDB } from './browser'
 import { databaseError, DatabaseError } from './values'
 import type { DrizzleMethod, DrizzleResult, RunResult, InsertResult } from './types'
@@ -53,12 +53,21 @@ interface Session {
 
 function scoped<T>(work: (tx: Session) => Promise<T>) {
   return exclusive(async db => {
+    const session = db instanceof AndroidDB && window.PorthNative ? db.session() : db
     let active = true
     const tx = queries(async query => {
       if (!active) throw new DatabaseError('CLOSED', 'Transaction has ended')
-      try { return await query(db) } catch (error) { throw databaseError(error) }
+      try { return await query(session) } catch (error) { throw databaseError(error) }
     })
-    try { return await work(tx) } finally { active = false }
+    try {
+      return await work(tx)
+    } catch (error) {
+      // A lost BEGIN reply can leave the native connection in a transaction.
+      if (session instanceof AndroidDB) session.abort()
+      throw error
+    } finally {
+      active = false
+    }
   })
 }
 
@@ -76,12 +85,23 @@ function transaction<T>(work: (tx: Session) => Promise<T>) {
   })
 }
 
+function batch(statements: Statement[]): Promise<DrizzleResult[]> {
+  if (driver instanceof AndroidDB && window.PorthNative) return exclusive(() => driver.batch(statements))
+  return transaction(async tx => {
+    const results: DrizzleResult[] = []
+    for (const { sql, params, method } of statements) {
+      if (method) results.push(await tx.__drizzleQuery(sql, params ?? [], method))
+      else await tx.exec(sql, params)
+    }
+    return results
+  })
+}
+
 export const DB = {
   ...queries(exclusive),
   transaction,
-  batch: (statements: { sql: string; params?: unknown[] }[]) => transaction(async tx => {
-    for (const { sql, params } of statements) await tx.exec(sql, params)
-  }),
+  batch: (statements: { sql: string; params?: unknown[] }[]) => batch(statements).then(() => undefined),
+  __drizzleBatch: batch,
   /** @internal Drizzle manages transaction boundaries within this scope. */
   __exclusive: scoped
 }
