@@ -12,6 +12,21 @@ it('routes responses to their callers even when replies arrive out of order', as
   expect(await results).toEqual(['1', '2'])
 })
 
+it('asks the shell for an explicit permission and handles browser fallback', async () => {
+  const { Permissions } = await import('../index')
+  const port = {
+    onmessage: null,
+    postMessage(data: string) {
+      const {id, method, args} = JSON.parse(data)
+      expect([method, ...args]).toEqual(['requestPermission', 'CAMERA'])
+      window.PorthNative!.onmessage!(new MessageEvent('message', { data: JSON.stringify({id, result:'true'}) }))
+    }
+  }
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: {PorthNative:port} })
+  expect(await Permissions.request('CAMERA')).toBe(true)
+  delete window.PorthNative
+  expect(await Permissions.request('CAMERA')).toBe(false)
+})
 it('releases the queue after a lost batch reply without replaying writes', async () => {
   vi.useFakeTimers()
   try {

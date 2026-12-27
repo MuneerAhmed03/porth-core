@@ -89,4 +89,8 @@ origin, with Web Locks coordinating tabs where available. Each write unit
 exports the database, so batch related changes. Clearing site data deletes
 it. Environments without IndexedDB use memory only.
 
+Use `await Permissions.request('CAMERA')` from a user action after declaring
+CAMERA in .porth/config.json. This requests an Android runtime permission.
+It returns false for undeclared permissions and in ordinary browsers.
+
 On Android, use `DB.batch` or Drizzle's `db.batch` for a complete save. Once the shell accepts it, navigation does not cancel it. Interactive transactions depend on the current document and roll back on document replacement. In-page navigation keeps them alive. A lost native reply raises `OUTCOME_UNKNOWN`. Check the saved state before retrying a write. Porth never replays it automatically.

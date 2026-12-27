@@ -2,6 +2,7 @@ import { DatabaseError } from './db/values'
 import type { QueryMode } from './db/types'
 
 interface Bridge {
+  requestPermission?(name: string): string
   storageGet(key: string): string
   storageSet(key: string, value: string): string
   storageDelete(key: string): string
