@@ -1,15 +1,8 @@
-/// <reference types="vite/client" />
-import initSqlJs from 'sql.js'
-import wasm from 'sql.js/dist/sql-wasm.wasm?url'
+import type initSqlJs from 'sql.js'
+import { browserSQLite } from './runtime'
 import type { DrizzleMethod, DrizzleResult, InsertResult, RunResult } from './types'
 import { narrow, parameter } from './values'
 import { snapshot } from './snapshot'
-
-declare global {
-  var __porthSqlJsInit: (() => ReturnType<typeof initSqlJs>) | undefined
-}
-
-let runtime: ReturnType<typeof initSqlJs> | undefined
 
 export class BrowserDB {
   private db!: initSqlJs.Database
@@ -17,8 +10,7 @@ export class BrowserDB {
   // The caller owns the origin lock until the snapshot commits. Export closes
   // sql.js's connection, so restore connection settings on every open.
   async exclusive<T>(work: () => Promise<T>): Promise<T> {
-    runtime ??= (globalThis.__porthSqlJsInit ?? initSqlJs)({ locateFile: () => wasm, useOldExtensionFunctions: true })
-    const SQL = await runtime
+    const SQL = await browserSQLite()
     const persistent = typeof indexedDB !== 'undefined'
     if (persistent || !this.db) {
       this.db = new SQL.Database(persistent ? await snapshot() : undefined)
@@ -75,7 +67,8 @@ export class BrowserDB {
   }
 
   async exec(sql: string, params: unknown[] = []): Promise<void> {
-    this.statement(sql, params, stmt => stmt.step())
+    if (params.length) this.statement(sql, params, stmt => stmt.step())
+    else this.db.exec(sql)
   }
 
   async drizzleQuery(sql: string, params: unknown[], method: DrizzleMethod): Promise<DrizzleResult> {

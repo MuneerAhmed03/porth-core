@@ -58,8 +58,12 @@ npx porth-cli drizzle bundle
 
 ## Browser SQLite status
 
-Browser `DB` is currently in-memory and loads `sql.js` from a CDN. It is useful for development,
-but relational data is not persisted across page reloads yet. `Storage` does persist in the browser.
+Porth targets Android first. APKs use native SQLite and work offline.
+Browser development loads sql.js 1.10.2 and its WASM from cdn.jsdelivr.net
+on the first SQL call. Both downloads use integrity checks. Allow the CDN
+in script-src and connect-src if your app uses CSP. A failed load reports
+SQLITE_UNAVAILABLE and can be retried. The browser fallback uses IndexedDB
+where available and shares one runtime between raw SQL and Drizzle.
 
 ## Links
 
@@ -80,7 +84,7 @@ integers return as numbers. sql.js binds bigint via decimal text, so use
 CAST(? AS INTEGER) for untyped expressions. DatabaseError.code distinguishes
 INVALID_PARAMETER, CONSTRAINT, SQL_ERROR, CLOSED and PERSISTENCE.
 
-The browser build embeds SQLite WASM. IndexedDB stores one database per
+IndexedDB stores one database per
 origin, with Web Locks coordinating tabs where available. Each write unit
 exports the database, so batch related changes. Clearing site data deletes
 it. Environments without IndexedDB use memory only.
