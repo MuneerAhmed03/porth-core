@@ -1,7 +1,7 @@
 {
-  "name": "porth-core",
+  "name": "porth",
   "version": "0.1.0",
-  "description": "Durable local storage and SQLite for Vite apps on the web and Android",
+  "description": "Build signed Android APKs from Vite with local SQLite, storage and optional Drizzle support",
   "type": "module",
   "main": "./dist/porth.umd.cjs",
   "module": "./dist/porth.js",
@@ -19,7 +19,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "bin"
   ],
   "repository": {
     "type": "git",
@@ -41,7 +42,8 @@
     "build": "tsc --noEmit && vite build && vite build --mode drizzle",
     "dev": "vite build --watch",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:package": "node --test tests/package.mjs"
   },
   "peerDependencies": {
     "drizzle-orm": ">=0.45.0 <1.0.0"
@@ -61,5 +63,11 @@
     "vite": "^5.0.0",
     "vite-plugin-dts": "^3.7.0",
     "vitest": "^1.0.0"
+  },
+  "bin": {
+    "porth": "./bin/porth.js"
+  },
+  "dependencies": {
+    "porth-cli": "0.1.1"
   }
 }
