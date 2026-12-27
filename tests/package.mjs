@@ -10,10 +10,10 @@ const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.
 
 test('the package exposes storage and the optional adapter in both module formats', async () => {
   for (const load of [require, id => import(id)]) {
-    const { DB, Storage } = await load('porth')
+    const { DB, Storage } = await load('porth-core')
     assert.equal(typeof DB.all, 'function')
     assert.equal(typeof Storage.get, 'function')
-    assert.equal(typeof (await load('porth/drizzle')).createPorthDrizzle, 'function')
+    assert.equal(typeof (await load('porth-core/drizzle')).createPorthDrizzle, 'function')
   }
 })
 

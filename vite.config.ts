@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
             formats: ['es', 'umd']
           },
       rollupOptions: {
-        output: { globals: { 'porth': 'Porth', 'drizzle-orm/sqlite-proxy': 'sqliteProxy' } },
+        output: { globals: { 'porth-core': 'Porth', 'drizzle-orm/sqlite-proxy': 'sqliteProxy' } },
         external: isDrizzle ? ['drizzle-orm', 'drizzle-orm/sqlite-proxy'] : []
       },
       emptyOutDir: !isDrizzle,
@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => {
         name: 'porth-shared-runtime',
         enforce: 'pre',
         resolveId(id) {
-          if (id === '../db/index') return { id: 'porth', external: true }
+          if (id === '../db/index') return { id: 'porth-core', external: true }
         }
       },
       dts({ include: ['src'], exclude: ['src/__tests__'] })],
