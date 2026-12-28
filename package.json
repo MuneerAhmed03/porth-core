@@ -1,12 +1,13 @@
 {
   "name": "porth-core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Build signed Android APKs from Vite with local SQLite, storage and optional Drizzle support",
   "type": "module",
   "main": "./dist/porth.umd.cjs",
   "module": "./dist/porth.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./skill": "./bin/skill.js",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/porth.js",
@@ -20,7 +21,8 @@
   },
   "files": [
     "dist",
-    "bin"
+    "bin",
+    "skills/porth"
   ],
   "repository": {
     "type": "git",
@@ -68,6 +70,6 @@
     "porth": "./bin/porth.js"
   },
   "dependencies": {
-    "porth-cli": "0.1.1"
+    "porth-cli": "0.1.2"
   }
 }
