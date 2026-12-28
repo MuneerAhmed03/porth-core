@@ -21,6 +21,32 @@ Remove any separate `porth-cli` dependency. If you use Drizzle, run
 `npx porth drizzle bundle` to refresh generated files. Keep your SQL history,
 Android package ID and signing credentials.
 
+## Coding agent skill
+
+Starting with 0.1.2, this package includes the [Porth skill](skills/porth/SKILL.md)
+and its reference guides. Run from the project root after installing Core.
+
+```bash
+npx porth skill install
+```
+
+Ask your agent to read the printed SKILL.md path and build your Android APK.
+The installer works offline using the installed package. It checks the project
+and home directory for Claude Code (`.claude`, `CLAUDE.md`) and Codex
+(`.codex`, `.agents`, `AGENTS.md`). If neither is detected it installs both.
+
+| Command | Result |
+| --- | --- |
+| `npx porth skill install --agent claude` | Copy to `.claude/skills/porth/` |
+| `npx porth skill install --agent codex` | Copy to `.agents/skills/porth/` |
+| `npx porth skill install --global` | Use those paths under your home directory. Can combine with `--agent`. |
+| `npx porth skill print` | Print SKILL.md without installing files |
+
+Rerun after upgrading Core. Identical files are skipped. If an installed file
+differs, back up any edits before adding `--force` to replace bundled files.
+Unrelated files are preserved. Remove any separate project dependency on
+`porth-cli` to avoid competing executables.
+
 ## Key-value storage
 
 ```ts
