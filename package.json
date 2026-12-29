@@ -1,6 +1,6 @@
 {
   "name": "porth-core",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "license": "MIT",
   "description": "Build signed Android APKs from Vite with local SQLite, storage and optional Drizzle support",
   "type": "module",
