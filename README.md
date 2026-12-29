@@ -135,3 +135,9 @@ CAMERA in .porth/config.json. This requests an Android runtime permission.
 It returns false for undeclared permissions and in ordinary browsers.
 
 On Android, use `DB.batch` or Drizzle's `db.batch` for a complete save. Once the shell accepts it, navigation does not cancel it. Interactive transactions depend on the current document and roll back on document replacement. In-page navigation keeps them alive. A lost native reply raises `OUTCOME_UNKNOWN`. Check the saved state before retrying a write. Porth never replays it automatically.
+
+## License
+
+Porth Core and the bundled agent skill are licensed under the [MIT License](LICENSE). Include the copyright and permission notice when redistributing copies or substantial portions of the software.
+
+Third-party components retain their own licenses. The MIT license does not grant trademark rights to the Porth name or logo.

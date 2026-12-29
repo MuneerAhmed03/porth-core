@@ -51,6 +51,7 @@ test('print is exact and install copies both complete skills on a fresh project'
     const path = join(cwd, dir, 'skills/porth')
     assert.ok(output.includes(join(path, 'SKILL.md')))
     assert.equal(readFileSync(join(path, 'SKILL.md'), 'utf8'), skill)
+    assert.deepEqual(readFileSync(join(path, 'LICENSE')), readFileSync(new URL('../LICENSE', import.meta.url)))
     assert.equal(readdirSync(join(path, 'references')).length, 3)
   }
 })
