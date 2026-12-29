@@ -11,10 +11,47 @@ for all relational data, including single-table apps. Keep working schemas and
 migration history. Use raw SQL only when explicitly requested or necessary for
 an existing integration. Don't pause for a database or folder preference.
 
+## 0. Check the build environment
+
+If the user pasted or attached this document, follow it directly. No prior
+Porth installation, Node.js or companion files are needed to begin. Do not
+run an npm command to load this skill or install a second copy.
+
+Before setting up an APK build, check the machine where the build will run.
+Reuse recent results and approvals from the setup prompt. Skip this step for
+storage-only tasks. If you cannot run commands, give the user the checks and
+ask for results. Never assume a sandbox reflects the user's laptop.
+
+1. Identify the OS, CPU, shell and existing package or version managers.
+   Check `node --version` (22.12+ for this workflow), `npm --version` and
+   `npx --version`. Respect project version pins. Prefer an installed compatible
+   Node version for this shell over changing system defaults.
+2. Run `docker --version` and, if available, `docker info --format '{{.ServerVersion}}'`.
+   Check PATH and installed apps before calling a tool missing. If only the
+   server check fails, check the selected Docker context and distinguish a
+   stopped service from access, network or configuration errors. Do not
+   reinstall Docker for a connection error or silently switch contexts.
+3. If ready, continue immediately. Otherwise explain what is missing, why it
+   matters and the proposed changes in one short request. Ask for explicit
+   approval and wait before installing or upgrading system tools, starting a
+   service or changing system settings. Offer to start an existing Docker
+   runtime if stopped. Never treat a build request as permission for these
+   changes. If declined, skip those changes, offer manual steps and continue
+   only work that does not need them.
+4. After approval, perform only the agreed steps. Use the user's existing
+   package manager or official installers for their OS and CPU. Prefer
+   [Node.js](https://nodejs.org/) with npm and [Docker Desktop](https://docs.docker.com/desktop/)
+   on macOS or Windows, or [Docker Engine](https://docs.docker.com/engine/install/)
+   on Linux. Let the user handle admin prompts, license acceptance and restarts.
+   Do not request passwords in chat. If blocked, give the next manual step.
+5. Refresh the shell if needed, allow Docker time to start, then repeat the
+   checks. Resume the original build once ready without asking again. If a
+   check still fails, report it and pause the dependent steps. No host Android
+   SDK, JDK, Gradle, emulator or adb is required to produce an APK.
+
 ## 1. Prepare the consumer
 
-Work from the app root. Use Node 22.12+ and Docker with a running daemon. The
-container supplies the Android SDK and JDK. No host Gradle or native build.
+Work from the app root. The container supplies the Android SDK and JDK.
 For a fresh project, create a private ESM package.json with a lowercase name,
 version `1.0.0`, scripts `dev: vite` and `build: tsc --noEmit && vite build`.
 Keep the build script free of Porth commands because Porth calls it.
@@ -43,6 +80,8 @@ runtime and CLI dependencies. For Drizzle, run `npx porth drizzle bundle`
 to refresh generated files. Preserve SQL history, signing credentials,
 package ID and versions.
 
+If this document arrived alone, use the instructions here. After installing
+Core, optional guides are in `node_modules/porth-core/skills/porth/references/`.
 For more detail, see [Drizzle setup](references/drizzle-setup.md),
 [raw SQL setup](references/raw-setup.md) or [design principles](references/design-principles.md).
 Keep credentials, .porth/keystore/ and generated build outputs out of Git.

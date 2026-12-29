@@ -23,6 +23,17 @@ Android package ID and signing credentials.
 
 ## Coding agent skill
 
+Give your agent [SKILL.md](https://raw.githubusercontent.com/MuneerAhmed03/porth-core/master/skills/porth/SKILL.md) directly and describe the app you want.
+It can check your setup before Node.js is installed. Ask it to follow the
+document and build your APK.
+
+Alternatively, paste this prompt into your agent from the project folder.
+
+> Turn this project into an Android app using Porth. Check Node.js 22.12+, npm, npx and Docker on my system first. Ask before installing or upgrading system tools or starting Docker. Make only approved changes and recheck. Then run npm install porth-core && npx porth skill install, read the installed skill and build my APK.
+
+Your agent checks the machine and asks before changing system tools.
+The skill installer itself only copies files.
+
 Starting with 0.1.2, this package includes the [Porth skill](skills/porth/SKILL.md)
 and its reference guides. Run from the project root after installing Core.
 
