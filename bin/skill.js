@@ -39,14 +39,14 @@ function checkPath(path, directory) {
 }
 
 function install(targets, force) {
-  const files = ['SKILL.md', ...readdirSync(new URL('references/', source))
+  const files = ['SKILL.md', 'LICENSE', ...readdirSync(new URL('references/', source))
     .filter(name => name.endsWith('.md')).map(name => 'references/' + name)]
   const changes = []
   for (const target of targets) {
     for (const part of ['../..', '..', '.', 'references']) checkPath(join(target, part), true)
     for (const file of files) {
       const path = join(target, file)
-      const content = readFileSync(new URL(file, source))
+      const content = readFileSync(new URL(file === 'LICENSE' ? '../../LICENSE' : file, source))
       if (checkPath(path, false)) {
         if (readFileSync(path).equals(content)) continue
         if (!force) throw new Error(path + ' differs. Back up edits and rerun with --force to replace it.')
